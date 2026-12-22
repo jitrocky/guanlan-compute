@@ -1,0 +1,6 @@
+# Versions installed in the source environment on 2026-11-25.
+yfinance==1.5.1
+tzdata==2025.3
+openpyxl==3.1.5
+beautifulsoup4==4.14.3
+curl_cffi==0.15.0
