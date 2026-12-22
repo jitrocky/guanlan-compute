@@ -1,0 +1,74 @@
+name: daily-compute
+on:
+  workflow_dispatch:
+    inputs:
+      pools:
+        description: "股票池（逗号分隔）"
+        default: "sp500,tsx60,us,ca,russell1000,russell2000,tsxcomposite,all_us,all_ca"
+      full:
+        description: "兼容旧闹钟：全市场 all_us,all_ca"
+        type: boolean
+        default: true
+      funds:
+        description: "更新基金净值（TMX 增量）"
+        type: boolean
+        default: true
+      shard_count:
+        description: "全市场分片数（1=一次性全量建种子）"
+        default: "5"
+      max_symbols_per_pool:
+        description: "每池最多扫描数（0=不限，冒烟测试用）"
+        default: "0"
+permissions:
+  contents: write
+concurrency:
+  group: daily-compute
+  cancel-in-progress: false
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 每日盘后计算
+        run: |
+          pools="${{ inputs.pools }}"
+          if [ "${{ inputs.full }}" = "true" ]; then
+            case ",$pools," in
+              *,all_us,*) ;;
+              *) pools="$pools,all_us,all_ca" ;;
+            esac
+          fi
+          python3 scripts/daily_compute.py --pools "$pools" \
+            --shard-count "${{ inputs.shard_count }}" \
+            --max-symbols-per-pool "${{ inputs.max_symbols_per_pool }}" \
+            --workers 4 --min-interval 0.12 --time-budget-min 120
+      - name: 基金净值增量（TMX，79只）
+        id: funds
+        if: inputs.funds
+        continue-on-error: true
+        run: python3 scripts/fund_incremental.py
+      - name: 提交公开行情数据
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add free/data free/fund-data
+          if [ -d free/history ]; then git add free/history; fi
+          if git diff --cached --quiet; then
+            echo "数据无变化"
+          else
+            git commit -m "daily compute $(TZ=America/Toronto date +%F)"
+            git pull --rebase origin main
+            git push origin main
+          fi
+      - name: 基金失败则整轮标红（数据已先提交）
+        if: inputs.funds && steps.funds.outcome == 'failure'
+        run: |
+          echo "::error::基金净值增量失败，盘后扫描数据已提交；请看上一步日志"
+          exit 1

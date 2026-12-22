@@ -1,0 +1,44 @@
+name: history-full
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "只抓前 N 只（0=全量，冒烟测试用）"
+        default: "0"
+permissions:
+  contents: write
+concurrency:
+  group: history-full
+  cancel-in-progress: false
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: 全市场历史日线入库
+        run: |
+          limit_flag=""
+          if [ "${{ inputs.limit }}" != "0" ]; then limit_flag="--limit ${{ inputs.limit }}"; fi
+          python3 scripts/history_store.py \
+            --pools sp500,russell1000,russell2000,tsx60,tsxcomposite,us,ca,all_us,all_ca \
+            --reuse-fresh-existing --workers 8 --interval 0.12 $limit_flag
+      - name: 校验历史库
+        run: python3 scripts/history_store.py --verify
+      - name: 提交历史库
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add free/history
+          if git diff --cached --quiet; then
+            echo "无变更"
+          else
+            git commit -m "历史日线库全市场补齐 $(date -u +%F)"
+            git pull --rebase origin main
+            git push origin main
+          fi
