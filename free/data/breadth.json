@@ -1,0 +1,1 @@
+{"groups": {"SP500": {"planned": 0, "loaded": 0, "excluded": [], "coverage": 0, "dataDate": null, "rows": []}, "TSX60": {"planned": 0, "loaded": 0, "excluded": [], "coverage": 0, "dataDate": null, "rows": []}}, "note": "股票池代理广度，非交易所官方广度；固定采用本轮股票池回算，存在成分选择及幸存者偏差；52 周新高低按此前 252 根有效日线近似；A/D 在所示窗口前归零。"}
