@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+db/
+07 Mackenzie/
+*.sqlite3
+*.sqlite3-*
+backups/
+official/
+*.xlsx
